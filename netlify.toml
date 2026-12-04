@@ -1,4 +1,6 @@
+
 [build]
+  command = "npm install && npm run build"
   publish = "."
   functions = "netlify/functions"
 
