@@ -3,20 +3,19 @@ const SUPABASE_URL = window.STICKERLAB_SUPABASE_URL || "";
 const SUPABASE_ANON_KEY = window.STICKERLAB_SUPABASE_ANON_KEY || "";
 const ADMIN_EMAIL = "nandoreis787@gmail.com";
 
-const configured = !!(SUPABASE_URL && SUPABASE_ANON_KEY && window.supabase);
-const db = configured
-  ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
-  : null;
-
+const db = window.supabase?.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 const $ = id => document.getElementById(id);
+
 let session = null;
 
-function msg(id, text, bad = false) {
-  $(id).textContent = text;
-  $(id).style.color = bad ? "#ff9c9c" : "#9ee4ce";
+function message(id, text, error = false) {
+  const el = $(id);
+  if (!el) return;
+  el.textContent = text;
+  el.style.color = error ? "#ff9c9c" : "#9ee4ce";
 }
 
-async function adminRequest(method, body) {
+async function request(method, body) {
   const response = await fetch("/.netlify/functions/admin-codes", {
     method,
     headers: {
@@ -31,67 +30,48 @@ async function adminRequest(method, body) {
   return result;
 }
 
+async function refreshCodes() {
+  try {
+    const result = await request("GET");
+    const list = $("codes-list");
+    list.replaceChildren();
+
+    if (!result.codes?.length) {
+      list.textContent = "Nenhum código criado ainda.";
+      return;
+    }
+
+    result.codes.forEach(item => {
+      const row = document.createElement("p");
+      row.textContent =
+        `${item.code} — ${item.uses}/${item.max_uses} usos — ` +
+        `${item.duration_days} dias — ` +
+        (item.revoked_at ? "Cancelado" : "Disponível");
+      list.appendChild(row);
+    });
+  } catch (error) {
+    message("create-msg", error.message, true);
+  }
+}
+
 async function showDashboard(user) {
-  if (!user || user.email?.toLowerCase() !== ADMIN_EMAIL) {
-    $("admin-login").classList.remove("admin-hidden");
-    $("admin-dashboard").classList.add("admin-hidden");
-    msg("admin-login-msg", "Esta conta não tem permissão de administrador.", true);
+  if (user.email?.toLowerCase() !== ADMIN_EMAIL) {
+    message("admin-login-msg", "Acesso não autorizado.", true);
     return;
   }
 
   $("admin-login").classList.add("admin-hidden");
   $("admin-dashboard").classList.remove("admin-hidden");
   $("admin-who").textContent = `Conectado como ${user.email}`;
+
   await refreshCodes();
 }
 
-async function refreshCodes() {
-  try {
-    const data = await adminRequest("GET");
-    $("codes-list").innerHTML = "";
-
-    if (!data.codes?.length) {
-      $("codes-list").textContent = "Nenhum código criado ainda.";
-      return;
-    }
-
-    data.codes.forEach(c => {
-      const row = document.createElement("div");
-      row.className = "code-row";
-
-      const left = document.createElement("div");
-      const code = document.createElement("code");
-      code.textContent = c.code;
-
-      const meta = document.createElement("div");
-      meta.textContent = `${c.permanent ? "Permanente" : c.duration_days + " dias"} · ${c.used_count}/${c.max_uses} usos`;
-
-      left.append(code, meta);
-
-      const status = document.createElement("span");
-      status.textContent = c.revoked_at
-        ? "Cancelado"
-        : c.used_count >= c.max_uses
-          ? "Esgotado"
-          : "Disponível";
-
-      row.append(left, status);
-      $("codes-list").append(row);
-    });
-  } catch (error) {
-    msg("create-msg", error.message, true);
-  }
-}
-
-if (!configured) {
-  msg("admin-login-msg", "Configure as variáveis do Supabase e publique novamente.", true);
-}
-
-$("admin-login-form").addEventListener("submit", async e => {
-  e.preventDefault();
+$("admin-login-form").addEventListener("submit", async event => {
+  event.preventDefault();
 
   if (!db) {
-    msg("admin-login-msg", "Supabase não configurado.", true);
+    message("admin-login-msg", "Supabase não configurado.", true);
     return;
   }
 
@@ -101,7 +81,7 @@ $("admin-login-form").addEventListener("submit", async e => {
   });
 
   if (error) {
-    msg("admin-login-msg", error.message, true);
+    message("admin-login-msg", error.message, true);
     return;
   }
 
@@ -109,56 +89,51 @@ $("admin-login-form").addEventListener("submit", async e => {
   await showDashboard(data.user);
 });
 
-$("admin-logout").addEventListener("click", async () => {
-  await db.auth.signOut();
-  session = null;
-  $("admin-dashboard").classList.add("admin-hidden");
-  $("admin-login").classList.remove("admin-hidden");
-});
-
-$("create-codes-form").addEventListener("submit", async e => {
-  e.preventDefault();
+$("create-codes-form").addEventListener("submit", async event => {
+  event.preventDefault();
 
   try {
-    const result = await adminRequest("POST", {
+    const result = await request("POST", {
       quantity: Number($("code-quantity").value),
-      duration: $("code-days").value,
-      uses: Number($("code-uses").value)
+      duration_days: Number($("code-days").value),
+      max_uses: Number($("code-uses").value)
     });
 
-    $("new-codes").innerHTML = "";
+    $("new-codes").replaceChildren();
 
     result.codes.forEach(item => {
-      const codeValue = typeof item === "string" ? item : item.code;
-
       const p = document.createElement("p");
-      const code = document.createElement("code");
-      code.textContent = codeValue;
+      p.textContent = item.code;
 
       const button = document.createElement("button");
-      button.className = "btn btn-ghost";
       button.textContent = "Copiar";
-      button.addEventListener("click", () => {
-        navigator.clipboard.writeText(codeValue);
-      });
+      button.type = "button";
+      button.addEventListener("click", () =>
+        navigator.clipboard.writeText(item.code)
+      );
 
-      p.append(code, " ", button);
-      $("new-codes").append(p);
+      p.append(" ", button);
+      $("new-codes").appendChild(p);
     });
 
-    msg("create-msg", `${result.codes.length} código(s) criado(s). Copie e guarde!`);
+    message("create-msg", "Códigos criados com sucesso!");
     await refreshCodes();
   } catch (error) {
-    msg("create-msg", error.message, true);
+    message("create-msg", error.message, true);
   }
 });
 
 $("refresh-codes").addEventListener("click", refreshCodes);
+
+$("admin-logout").addEventListener("click", async () => {
+  if (db) await db.auth.signOut();
+  session = null;
+  location.reload();
+});
 
 if (db) {
   db.auth.getSession().then(async ({ data }) => {
     session = data.session;
     if (session) await showDashboard(session.user);
   });
-                                       }
-                                       
+}
