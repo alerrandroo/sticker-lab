@@ -1,9 +1,8 @@
-
 {
   "name": "sticker-lab-netlify",
   "version": "0.1.0",
   "private": true,
-  "description": "Starter do Sticker Lab para Netlify",
+  "description": "Sticker Lab",
   "scripts": {
     "build": "node scripts/copy-ffmpeg.js"
   },
