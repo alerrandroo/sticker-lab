@@ -65,6 +65,37 @@
             <video id="video-preview" controls playsinline hidden></video>
           </div>
           <audio id="audio-preview" controls hidden></audio>
+          
+<div id="export-area" hidden>
+  <div class="step-title">
+    <span>04</span>
+    <div>
+      <b>Sua figurinha está pronta</b>
+      <small>Confira o resultado antes de salvar</small>
+    </div>
+  </div>
+
+  <video id="export-preview" controls playsinline></video>
+
+  <progress id="export-progress" value="0" max="1" hidden></progress>
+
+  <p id="export-message" class="message" aria-live="polite"></p>
+
+  <button id="download-btn" class="btn btn-primary btn-wide" disabled>
+    Salvar vídeo no celular
+  </button>
+
+  <div id="whatsapp-instructions" class="notice" hidden>
+    <b>Como usar no WhatsApp:</b>
+    <ol>
+      <li>Salve o vídeo no aparelho.</li>
+      <li>Abra o WhatsApp e entre no editor de figurinhas.</li>
+      <li>Escolha o vídeo e confira se a opção de áudio está disponível.</li>
+      <li>Salve a figurinha pelo próprio WhatsApp.</li>
+    </ol>
+  </div>
+</div>
+          
           <div class="preview-footer"><span>Prévia local no seu aparelho</span><span>Sticker Lab</span></div>
           <div class="notice"><b>Importante:</b> esta versão inicial já prepara a interface, prévia, contas e códigos VIP. A conversão final para o formato específico de figurinha com áudio e a importação direta no WhatsApp será integrada e testada na próxima etapa; não vamos fingir que um MP4 comum já é uma figurinha com áudio.</div>
         </div>
