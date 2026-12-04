@@ -1,9 +1,16 @@
+
 {
   "name": "sticker-lab-netlify",
   "version": "0.1.0",
   "private": true,
   "description": "Starter do Sticker Lab para Netlify",
+  "scripts": {
+    "build": "node scripts/copy-ffmpeg.js"
+  },
   "dependencies": {
-    "@supabase/supabase-js": "^2.49.1"
+    "@supabase/supabase-js": "^2.49.1",
+    "@ffmpeg/ffmpeg": "0.12.10",
+    "@ffmpeg/util": "0.12.1",
+    "@ffmpeg/core": "0.12.6"
   }
 }
