@@ -31,4 +31,4 @@ for (const [from, to] of pairs) {
   console.log(`Copiado: ${from}`);
 }
 
-console.log('FFmpeg preparado com sucesso!');
+console.log('\nFFmpeg preparado com sucesso!');
