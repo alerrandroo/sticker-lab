@@ -1,7 +1,7 @@
 
 import { createClient } from "@supabase/supabase-js";
 
-export default async (req) => {
+export default async (request) => {
   const headers = {
     "Access-Control-Allow-Origin": "*",
     "Access-Control-Allow-Headers": "authorization, content-type",
@@ -9,16 +9,15 @@ export default async (req) => {
     "Content-Type": "application/json"
   };
 
-  if (req.method === "OPTIONS") {
-    return { statusCode: 204, headers, body: "" };
+  const reply = (status, data) =>
+    new Response(JSON.stringify(data), { status, headers });
+
+  if (request.method === "OPTIONS") {
+    return new Response(null, { status: 204, headers });
   }
 
-  if (req.method !== "POST") {
-    return {
-      statusCode: 405,
-      headers,
-      body: JSON.stringify({ error: "Método não permitido." })
-    };
+  if (request.method !== "POST") {
+    return reply(405, { error: "Método não permitido." });
   }
 
   try {
@@ -29,14 +28,13 @@ export default async (req) => {
       throw new Error("Configuração do Supabase incompleta.");
     }
 
-    const token = req.headers.authorization?.replace("Bearer ", "");
+    const token = request.headers.get("authorization")
+      ?.replace(/^Bearer\s+/i, "");
 
     if (!token) {
-      return {
-        statusCode: 401,
-        headers,
-        body: JSON.stringify({ error: "Faça login para ativar seu VIP." })
-      };
+      return reply(401, {
+        error: "Faça login para ativar seu VIP."
+      });
     }
 
     const supabase = createClient(url, anonKey, {
@@ -51,50 +49,37 @@ export default async (req) => {
       await supabase.auth.getUser(token);
 
     if (userError || !userData.user) {
-      return {
-        statusCode: 401,
-        headers,
-        body: JSON.stringify({ error: "Sua sessão expirou. Entre novamente." })
-      };
+      return reply(401, {
+        error: "Sua sessão expirou. Entre novamente."
+      });
     }
 
-    const body = JSON.parse(req.body || "{}");
+    const body = await request.json();
     const code = String(body.code || "").trim().toUpperCase();
 
     if (!code) {
-      return {
-        statusCode: 400,
-        headers,
-        body: JSON.stringify({ error: "Digite seu código VIP." })
-      };
+      return reply(400, {
+        error: "Digite seu código VIP."
+      });
     }
 
-    const { data, error } = await supabase.rpc("redeem_vip_code", {
-      p_code: code
-    });
+    const { data, error } = await supabase.rpc(
+      "redeem_vip_code",
+      { p_code: code }
+    );
 
     if (error) {
-      return {
-        statusCode: 400,
-        headers,
-        body: JSON.stringify({ error: error.message })
-      };
+      return reply(400, { error: error.message });
     }
 
-    return {
-      statusCode: 200,
-      headers,
-      body: JSON.stringify({
-        success: true,
-        result: data
-      })
-    };
+    return reply(200, {
+      success: true,
+      result: data
+    });
+
   } catch (error) {
-    return {
-      statusCode: 500,
-      headers,
-      body: JSON.stringify({ error: error.message })
-    };
+    return reply(500, {
+      error: error.message || "Erro interno."
+    });
   }
 };
-      
