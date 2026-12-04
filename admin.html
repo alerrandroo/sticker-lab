@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Admin — Sticker Lab</title><link rel="stylesheet" href="/styles.css"><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script></head>
+<body>
+<header class="topbar"><a class="brand" href="/">✦ STICKER<span>LAB</span></a><a href="/">Voltar ao site</a></header>
+<main class="admin-wrap">
+  <div id="admin-login" class="admin-card admin-login"><div class="eyebrow">ÁREA RESTRITA</div><h2>Entrar no painel ADM</h2><p>Somente o e-mail administrador autorizado pode acessar esta área.</p><form id="admin-login-form"><label>E-mail<input id="admin-email" type="email" required value="nandoreis787@gmail.com"></label><label>Senha<input id="admin-password" type="password" required></label><button class="btn btn-primary btn-wide">Entrar</button></form><p id="admin-login-msg" class="message"></p></div>
+  <section id="admin-dashboard" class="admin-hidden">
+    <div class="admin-header"><div><div class="eyebrow">CONTROLE DO PROJETO</div><h1>Painel administrativo</h1><p id="admin-who" class="message"></p></div><button id="admin-logout" class="btn btn-ghost">Sair</button></div>
+    <div class="admin-grid">
+      <div class="admin-card"><h2>Gerar códigos VIP</h2><form id="create-codes-form">
+        <label>Quantidade<input id="code-quantity" type="number" min="1" max="50" value="1" required></label>
+        <label>Duração<select id="code-days"><option value="7">7 dias</option><option value="15">15 dias</option><option value="30" selected>30 dias</option><option value="90">90 dias</option><option value="365">365 dias</option><option value="permanent">Permanente</option></select></label>
+        <label>Usos por código<input id="code-uses" type="number" min="1" max="100" value="1" required></label>
+        <button class="btn btn-primary btn-wide">Gerar códigos</button>
+      </form><p id="create-msg" class="message"></p><div id="new-codes"></div></div>
+      <div class="admin-card"><h2>Códigos criados</h2><p class="message">Lista dos códigos gerados por este painel.</p><button id="refresh-codes" class="btn btn-ghost">Atualizar lista</button><div id="codes-list" class="code-list"></div></div>
+    </div>
+  </section>
+</main>
+<script src="/config.js"></script><script src="/admin.js"></script>
+</body></html>

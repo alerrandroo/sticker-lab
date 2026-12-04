@@ -1,0 +1,9 @@
+{
+  "name": "sticker-lab-netlify",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Starter do Sticker Lab para Netlify",
+  "dependencies": {
+    "@supabase/supabase-js": "^2.49.1"
+  }
+}

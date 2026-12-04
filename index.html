@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#10182b">
+  <title>Sticker Lab — Crie figurinhas com áudio</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/"><span class="brand-icon">✦</span> STICKER<span>LAB</span></a>
+    <nav>
+      <a href="#editor">Criar figurinha</a>
+      <a href="#planos">Planos</a>
+      <button id="open-login" class="btn btn-ghost">Entrar</button>
+    </nav>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="hero-copy">
+        <div class="eyebrow"><span class="pulse"></span> SEU ESTÚDIO DE FIGURINHAS</div>
+        <h1>Transforme seus vídeos em <em>figurinhas</em>.</h1>
+        <p>Prepare seu vídeo, adicione um áudio e crie algo único para compartilhar com seus amigos.</p>
+        <a class="btn btn-primary" href="#editor">Começar agora <span>→</span></a>
+        <div class="hero-note">Funciona no celular e no computador.</div>
+      </div>
+      <div class="hero-art">
+        <div class="orbit orbit-one"></div><div class="orbit orbit-two"></div>
+        <div class="sticker-card sticker-back">😂</div>
+        <div class="sticker-card sticker-front"><span class="sound">♫</span>🔥</div>
+        <div class="floating-tag">SEU MEME. SUAS REGRAS.</div>
+      </div>
+    </section>
+
+    <section class="workspace" id="editor">
+      <div class="section-heading">
+        <div><div class="eyebrow">EDITOR</div><h2>Crie sua figurinha</h2></div>
+        <div id="plan-pill" class="plan-pill">Visitante · entre para começar</div>
+      </div>
+
+      <div class="editor-grid">
+        <div class="panel upload-panel">
+          <div class="step-title"><span>01</span><div><b>Escolha seu vídeo</b><small>Selecione um arquivo do aparelho</small></div></div>
+          <label class="dropzone" for="video-file">
+            <input id="video-file" type="file" accept="video/*">
+            <span class="upload-icon">↑</span>
+            <b>Toque para enviar um vídeo</b>
+            <small>MP4, MOV ou outro formato aceito pelo navegador</small>
+          </label>
+          <div class="step-title audio-title"><span>02</span><div><b>Adicione um áudio</b><small>Opcional — pode usar o som original</small></div></div>
+          <label class="file-pick" for="audio-file"><span>♫</span><b id="audio-label">Escolher áudio</b><small>MP3, M4A, WAV…</small><input id="audio-file" type="file" accept="audio/*"></label>
+          <div class="step-title audio-title"><span>03</span><div><b>Tempo da figurinha</b><small id="duration-help">Máximo de 15 segundos no plano grátis</small></div></div>
+          <div class="duration-row"><input id="duration" type="range" min="1" max="15" value="5"><strong><span id="duration-value">5</span>s</strong></div>
+          <div class="editor-actions"><button id="preview-btn" class="btn btn-primary btn-wide">Preparar prévia</button><button id="clear-btn" class="btn btn-ghost">Limpar</button></div>
+          <p id="editor-message" class="message" aria-live="polite">Entre ou crie uma conta para usar o editor.</p>
+        </div>
+
+        <div class="panel preview-panel">
+          <div class="preview-top"><b>Pré-visualização</b><span class="live-dot">● AO VIVO</span></div>
+          <div class="preview-stage">
+            <div id="empty-preview" class="empty-preview"><div>▶</div><b>Seu vídeo aparecerá aqui</b><small>Envie um vídeo para começar</small></div>
+            <video id="video-preview" controls playsinline hidden></video>
+          </div>
+          <audio id="audio-preview" controls hidden></audio>
+          <div class="preview-footer"><span>Prévia local no seu aparelho</span><span>Sticker Lab</span></div>
+          <div class="notice"><b>Importante:</b> esta versão inicial já prepara a interface, prévia, contas e códigos VIP. A conversão final para o formato específico de figurinha com áudio e a importação direta no WhatsApp será integrada e testada na próxima etapa; não vamos fingir que um MP4 comum já é uma figurinha com áudio.</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="plans" id="planos">
+      <div class="section-heading centered"><div class="eyebrow">ACESSO</div><h2>Escolha como criar</h2><p>Comece gratuitamente ou resgate um código VIP.</p></div>
+      <div class="plan-grid">
+        <article class="plan-card"><div class="plan-label">COMECE AGORA</div><h3>Grátis</h3><div class="price">R$ 0 <small>/ sempre</small></div><ul><li>1 criação gratuita por conta</li><li>Vídeos de até 15 segundos</li><li>Editor e prévia</li></ul><a href="#editor" class="btn btn-outline">Começar grátis</a></article>
+        <article class="plan-card vip-card"><div class="vip-ribbon">VIP</div><div class="plan-label">PARA QUEM QUER MAIS</div><h3>VIP</h3><div class="price">Por código <small>/ acesso temporário</small></div><ul><li>Mais criações conforme configuração</li><li>Vídeos de até 20 segundos</li><li>Benefícios liberados pelo administrador</li></ul><button id="open-redeem" class="btn btn-primary btn-wide">Resgatar código VIP</button></article>
+      </div>
+    </section>
+  </main>
+
+  <footer><a class="brand" href="/"><span class="brand-icon">✦</span> STICKER<span>LAB</span></a><span>Feito para transformar ideias em figurinhas.</span><a href="/admin">Área administrativa</a></footer>
+
+  <div class="modal-backdrop" id="auth-modal" hidden>
+    <div class="modal">
+      <button class="modal-close" data-close="auth-modal">×</button>
+      <div class="eyebrow">SUA CONTA</div><h2 id="auth-title">Entrar no Sticker Lab</h2>
+      <form id="auth-form">
+        <label>E-mail<input id="auth-email" type="email" required placeholder="voce@email.com"></label>
+        <label>Senha<input id="auth-password" type="password" required minlength="6" placeholder="Mínimo de 6 caracteres"></label>
+        <button id="auth-submit" class="btn btn-primary btn-wide" type="submit">Entrar</button>
+      </form>
+      <button id="toggle-auth" class="text-button">Ainda não tenho conta. Criar cadastro</button>
+      <p id="auth-message" class="message"></p>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="redeem-modal" hidden>
+    <div class="modal">
+      <button class="modal-close" data-close="redeem-modal">×</button>
+      <div class="eyebrow">ACESSO VIP</div><h2>Resgatar código</h2>
+      <p>Entre na sua conta e informe o código recebido do administrador.</p>
+      <form id="redeem-form"><label>Código VIP<input id="redeem-code" required placeholder="STK-VIP-XXXXXXXX"></label><button class="btn btn-primary btn-wide" type="submit">Ativar meu VIP</button></form>
+      <p id="redeem-message" class="message"></p>
+    </div>
+  </div>
+
+  <script src="/config.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>
