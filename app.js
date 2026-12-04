@@ -98,3 +98,122 @@ $("redeem-form").addEventListener("submit",async e=>{
   if(!response.ok){message($("redeem-message"),result.error||"Não foi possível resgatar o código.",true);return;}
   await loadProfile();message($("redeem-message"),"VIP ativado com sucesso! Seu limite agora é de 20 segundos.");$("redeem-code").value="";
 });
+
+// ===== INTEGRAÇÃO DO CONVERSOR STICKER LAB =====
+
+let convertedSticker = null;
+let convertedUrl = null;
+
+$("preview-btn").addEventListener("click", async (event) => {
+  event.preventDefault();
+  event.stopImmediatePropagation();
+
+  if (!currentUser) {
+    showModal("auth-modal");
+    message($("editor-message"), "Entre na sua conta para continuar.", true);
+    return;
+  }
+
+  const file = $("video-file").files[0];
+
+  if (!file) {
+    message($("editor-message"), "Escolha um vídeo primeiro.", true);
+    return;
+  }
+
+  const vip = Boolean(
+    profile?.vip_permanent ||
+    (profile?.vip_expires_at &&
+      new Date(profile.vip_expires_at) > new Date())
+  );
+
+  if (!vip && profile?.free_creation_used) {
+    message(
+      $("editor-message"),
+      "Sua criação grátis já foi utilizada. Resgate um código VIP.",
+      true
+    );
+    showModal("redeem-modal");
+    return;
+  }
+
+  const duration = Number($("duration").value);
+  const planMax = vip ? 20 : 15;
+
+  if (duration > planMax) {
+    message($("editor-message"), "Tempo acima do limite do seu plano.", true);
+    return;
+  }
+
+  const button = $("preview-btn");
+  const area = $("export-area");
+  const progress = $("export-progress");
+
+  button.disabled = true;
+  area.hidden = false;
+  progress.hidden = false;
+  progress.value = 0;
+
+  message($("export-message"), "Carregando conversor...");
+
+  try {
+    const converter = await import("./sticker-export.js");
+
+    message($("export-message"), "Convertendo seu vídeo...");
+
+    const result = await converter.createSticker({
+      file,
+      start: 0,
+      duration,
+      planMax,
+      onProgress: (value) => {
+        progress.value = value;
+      }
+    });
+
+    convertedSticker = result.blob;
+
+    if (convertedUrl) URL.revokeObjectURL(convertedUrl);
+
+    convertedUrl = URL.createObjectURL(convertedSticker);
+
+    $("export-preview").src = convertedUrl;
+    $("export-preview").load();
+
+    $("download-btn").disabled = false;
+    $("whatsapp-instructions").hidden = false;
+
+    message(
+      $("export-message"),
+      `Conversão concluída! ${result.duration} segundos · ${result.sizeKB} KB`
+    );
+
+    message(
+      $("editor-message"),
+      "Vídeo convertido! Agora você pode salvar o resultado."
+    );
+
+  } catch (error) {
+    console.error(error);
+
+    message(
+      $("export-message"),
+      "Erro na conversão: " + error.message,
+      true
+    );
+  } finally {
+    button.disabled = false;
+    progress.hidden = true;
+  }
+}, true);
+
+$("download-btn").addEventListener("click", () => {
+  if (!convertedSticker) return;
+
+  import("./sticker-export.js").then((converter) => {
+    converter.downloadSticker(convertedSticker);
+  }).catch((error) => {
+    message($("export-message"), error.message, true);
+  });
+});
+  
