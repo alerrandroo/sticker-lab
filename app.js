@@ -3,6 +3,7 @@
 const SUPABASE_URL = window.STICKERLAB_SUPABASE_URL || "";
 const SUPABASE_ANON_KEY = window.STICKERLAB_SUPABASE_ANON_KEY || "";
 const ADMIN_EMAIL = "nandoreis787@gmail.com";
+const MAX_SECONDS = 5;
 
 const hasSupabaseConfig = Boolean(
   SUPABASE_URL && SUPABASE_ANON_KEY && window.supabase
@@ -36,6 +37,29 @@ function message(el, text, bad = false) {
   el.style.color = bad ? "#ff9c9c" : "#9ee4ce";
 }
 
+function isVip() {
+  return Boolean(
+    profile?.vip_permanent ||
+    (
+      profile?.vip_expires_at &&
+      new Date(profile.vip_expires_at) > new Date()
+    )
+  );
+}
+
+function clearExport() {
+  if (convertedUrl) URL.revokeObjectURL(convertedUrl);
+
+  convertedSticker = null;
+  convertedUrl = null;
+
+  $("export-preview").removeAttribute("src");
+  $("download-btn").disabled = true;
+  $("export-area").hidden = true;
+  $("whatsapp-instructions").hidden = true;
+  $("export-progress").hidden = true;
+}
+
 document.querySelectorAll("[data-close]").forEach((b) => {
   b.addEventListener("click", () => hideModal(b.dataset.close));
 });
@@ -48,8 +72,11 @@ $("open-redeem").addEventListener("click", () => {
   showModal("redeem-modal");
 
   if (!currentUser) {
-    $("redeem-message").textContent =
-      "Entre ou crie uma conta antes de resgatar seu código.";
+    message(
+      $("redeem-message"),
+      "Entre ou crie uma conta antes de resgatar seu código.",
+      true
+    );
   }
 });
 
@@ -71,7 +98,11 @@ $("toggle-auth").addEventListener("click", () => {
 });
 
 async function loadProfile() {
-  if (!db || !currentUser) return;
+  if (!db || !currentUser) {
+    profile = null;
+    updatePlanUI();
+    return;
+  }
 
   const { data, error } = await db
     .from("profiles")
@@ -81,6 +112,7 @@ async function loadProfile() {
 
   if (error) {
     console.error(error);
+    message($("editor-message"), "Não foi possível carregar seu perfil.", true);
     return;
   }
 
@@ -89,35 +121,28 @@ async function loadProfile() {
 }
 
 function updatePlanUI() {
+  $("duration").max = String(MAX_SECONDS);
+
   if (!currentUser) {
     $("plan-pill").textContent = "Visitante · entre para começar";
     $("open-login").textContent = "Entrar";
+    $("duration-help").textContent = "Máximo de 5 segundos";
     return;
   }
 
   $("open-login").textContent = "Minha conta";
 
-  const vip =
-    profile?.vip_expires_at &&
-    new Date(profile.vip_expires_at) > new Date();
-
-  const permanent = profile?.vip_permanent;
-  const max = vip || permanent ? 20 : 15;
-
   $("plan-pill").textContent =
-    (vip || permanent ? "VIP" : "Grátis") +
-    " · " +
-    currentUser.email;
-
-  $("duration").max = String(max);
+    (isVip() ? "VIP" : "Grátis") + " · " + currentUser.email;
 
   $("duration-help").textContent =
-    `Máximo de ${max} segundos no plano ${vip || permanent ? "VIP" : "grátis"}`;
+    "Máximo de 5 segundos no plano " + (isVip() ? "VIP" : "grátis");
 
-  if (Number($("duration").value) > max) {
-    $("duration").value = String(max);
-    $("duration-value").textContent = String(max);
+  if (Number($("duration").value) > MAX_SECONDS) {
+    $("duration").value = String(MAX_SECONDS);
   }
+
+  $("duration-value").textContent = $("duration").value;
 }
 
 if (db) {
@@ -182,6 +207,10 @@ $("auth-form").addEventListener("submit", async (e) => {
 
 // DURAÇÃO
 $("duration").addEventListener("input", () => {
+  if (Number($("duration").value) > MAX_SECONDS) {
+    $("duration").value = String(MAX_SECONDS);
+  }
+
   $("duration-value").textContent = $("duration").value;
 });
 
@@ -190,6 +219,8 @@ $("video-file").addEventListener("change", (e) => {
   const f = e.target.files[0];
   if (!f) return;
 
+  clearExport();
+
   if (videoUrl) URL.revokeObjectURL(videoUrl);
 
   videoUrl = URL.createObjectURL(f);
@@ -197,7 +228,6 @@ $("video-file").addEventListener("change", (e) => {
   $("video-preview").src = videoUrl;
   $("video-preview").hidden = false;
   $("empty-preview").hidden = true;
-
   $("video-preview").load();
 
   message($("editor-message"), `Vídeo carregado: ${f.name}`);
@@ -208,6 +238,8 @@ $("audio-file").addEventListener("change", (e) => {
   const f = e.target.files[0];
   if (!f) return;
 
+  clearExport();
+
   if (audioUrl) URL.revokeObjectURL(audioUrl);
 
   audioUrl = URL.createObjectURL(f);
@@ -215,6 +247,8 @@ $("audio-file").addEventListener("change", (e) => {
   $("audio-preview").src = audioUrl;
   $("audio-preview").hidden = false;
   $("audio-label").textContent = f.name;
+
+  message($("editor-message"), `Áudio selecionado: ${f.name}`);
 });
 
 // LIMPAR EDITOR
@@ -224,12 +258,11 @@ $("clear-btn").addEventListener("click", () => {
 
   if (videoUrl) URL.revokeObjectURL(videoUrl);
   if (audioUrl) URL.revokeObjectURL(audioUrl);
-  if (convertedUrl) URL.revokeObjectURL(convertedUrl);
 
   videoUrl = null;
   audioUrl = null;
-  convertedSticker = null;
-  convertedUrl = null;
+
+  clearExport();
 
   $("video-preview").removeAttribute("src");
   $("video-preview").hidden = true;
@@ -239,16 +272,11 @@ $("clear-btn").addEventListener("click", () => {
   $("audio-preview").hidden = true;
   $("audio-label").textContent = "Escolher áudio";
 
-  $("export-area").hidden = true;
-  $("export-preview").removeAttribute("src");
-  $("download-btn").disabled = true;
-  $("whatsapp-instructions").hidden = true;
-
   message($("editor-message"), "Editor limpo.");
   message($("export-message"), "");
 });
 
-// CONVERSÃO DO VÍDEO
+// CONVERSÃO
 $("preview-btn").addEventListener("click", async (event) => {
   event.preventDefault();
 
@@ -262,20 +290,26 @@ $("preview-btn").addEventListener("click", async (event) => {
     return;
   }
 
+  if (!profile) {
+    message(
+      $("editor-message"),
+      "Aguarde o carregamento do seu perfil e tente novamente.",
+      true
+    );
+    return;
+  }
+
   const file = $("video-file").files[0];
+  const audioFile = $("audio-file").files[0] || null;
 
   if (!file) {
     message($("editor-message"), "Escolha um vídeo primeiro.", true);
     return;
   }
 
-  const vip = Boolean(
-    profile?.vip_permanent ||
-    (profile?.vip_expires_at &&
-      new Date(profile.vip_expires_at) > new Date())
-  );
+  const vip = isVip();
 
-  if (!vip && profile?.free_creation_used) {
+  if (!vip && profile.free_creation_used) {
     message(
       $("editor-message"),
       "Sua criação grátis já foi utilizada. Resgate um código VIP.",
@@ -286,12 +320,15 @@ $("preview-btn").addEventListener("click", async (event) => {
   }
 
   const duration = Number($("duration").value);
-  const planMax = vip ? 20 : 15;
 
-  if (duration > planMax) {
+  if (
+    !Number.isFinite(duration) ||
+    duration < 0.5 ||
+    duration > MAX_SECONDS
+  ) {
     message(
       $("editor-message"),
-      "Tempo acima do limite do seu plano.",
+      "Escolha uma duração entre 0,5 e 5 segundos.",
       true
     );
     return;
@@ -309,27 +346,58 @@ $("preview-btn").addEventListener("click", async (event) => {
   $("download-btn").disabled = true;
   $("whatsapp-instructions").hidden = true;
 
+  if (convertedUrl) URL.revokeObjectURL(convertedUrl);
+  convertedUrl = null;
+  convertedSticker = null;
+
   message($("export-message"), "Carregando conversor...");
 
   try {
     const converter = await import("./sticker-export.js");
 
-    message($("export-message"), "Convertendo seu vídeo...");
+    message($("export-message"), "Convertendo vídeo e áudio...");
 
     const result = await converter.createSticker({
       file,
+      audioFile,
       start: 0,
       duration,
-      planMax,
+      planMax: MAX_SECONDS,
       onProgress: (value) => {
         progress.value = value;
       }
     });
 
+    // Consome a criação grátis somente após a conversão bem-sucedida.
+    if (!vip) {
+      message(
+        $("export-message"),
+        "Conversão concluída. Registrando sua criação..."
+      );
+
+      const { data: consumed, error } = await db.rpc(
+        "consume_free_creation"
+      );
+
+      if (error) {
+        console.error(error);
+        throw new Error(
+          "A conversão terminou, mas não foi possível registrar sua criação. Entre em contato com o administrador."
+        );
+      }
+
+      if (consumed !== true) {
+        await loadProfile();
+
+        throw new Error(
+          "Sua criação grátis já foi utilizada. Resgate um código VIP."
+        );
+      }
+
+      profile.free_creation_used = true;
+    }
+
     convertedSticker = result.blob;
-
-    if (convertedUrl) URL.revokeObjectURL(convertedUrl);
-
     convertedUrl = URL.createObjectURL(convertedSticker);
 
     $("export-preview").src = convertedUrl;
@@ -338,6 +406,8 @@ $("preview-btn").addEventListener("click", async (event) => {
     $("download-btn").disabled = false;
     $("whatsapp-instructions").hidden = false;
 
+    await loadProfile();
+
     message(
       $("export-message"),
       `Conversão concluída! ${result.duration} segundos · ${result.sizeKB} KB`
@@ -345,7 +415,9 @@ $("preview-btn").addEventListener("click", async (event) => {
 
     message(
       $("editor-message"),
-      "Vídeo convertido! Agora você pode salvar o resultado."
+      vip
+        ? "Vídeo convertido! Seu acesso VIP continua ativo."
+        : "Vídeo convertido! Sua criação grátis foi utilizada."
     );
 
   } catch (error) {
@@ -353,7 +425,7 @@ $("preview-btn").addEventListener("click", async (event) => {
 
     message(
       $("export-message"),
-      "Erro na conversão: " + error.message,
+      "Erro: " + (error.message || "Falha na conversão."),
       true
     );
   } finally {
@@ -390,6 +462,11 @@ $("redeem-form").addEventListener("submit", async (e) => {
 
   const { data: { session } } = await db.auth.getSession();
 
+  if (!session) {
+    message($("redeem-message"), "Sua sessão expirou. Entre novamente.", true);
+    return;
+  }
+
   const response = await fetch("/.netlify/functions/redeem-code", {
     method: "POST",
     headers: {
@@ -416,7 +493,7 @@ $("redeem-form").addEventListener("submit", async (e) => {
 
   message(
     $("redeem-message"),
-    "VIP ativado com sucesso! Seu limite agora é de 20 segundos."
+    "VIP ativado com sucesso! Seu limite agora é de 5 segundos."
   );
 
   $("redeem-code").value = "";
