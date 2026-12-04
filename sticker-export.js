@@ -40,6 +40,7 @@ async function getFFmpeg() {
 
 export async function createSticker({
   file,
+  audioFile = null,
   start = 0,
   duration,
   planMax = WHATSAPP_MAX_SECONDS,
@@ -54,13 +55,14 @@ export async function createSticker({
     WHATSAPP_MAX_SECONDS
   );
 
-  const dur = Math.min(
-    Math.max(Number(duration), MIN_SECONDS),
-    maxAllowed
-  );
+  const dur = Number(duration);
 
-  if (!Number.isFinite(dur) || dur <= 0) {
-    throw new Error('Duração inválida.');
+  if (
+    !Number.isFinite(dur) ||
+    dur < MIN_SECONDS ||
+    dur > maxAllowed
+  ) {
+    throw new Error('A duração deve estar entre 0,5 e 5 segundos.');
   }
 
   const ff = await getFFmpeg();
@@ -71,22 +73,49 @@ export async function createSticker({
 
   ff.on('progress', progressHandler);
 
-  const ext = (file.name.split('.').pop() || 'mp4')
-    .toLowerCase()
-    .replace(/[^a-z0-9]/g, '');
+  const getExtension = (name, fallback) =>
+    (name?.split('.').pop() || fallback)
+      .toLowerCase()
+      .replace(/[^a-z0-9]/g, '');
 
-  const input = `input.${ext}`;
-  const output = 'sticker.mp4';
+  const videoInput = `video.${getExtension(file.name, 'mp4')}`;
+  const audioInput = audioFile
+    ? `audio.${getExtension(audioFile.name, 'mp3')}`
+    : null;
+
+  const output = 'sticker-output.mp4';
 
   try {
-    await ff.writeFile(input, await fetchFile(file));
+    await ff.writeFile(videoInput, await fetchFile(file));
+
+    if (audioFile) {
+      await ff.writeFile(audioInput, await fetchFile(audioFile));
+    }
 
     const args = [
-      '-ss', String(start),
-      '-i', input,
+      '-ss', String(Math.max(0, Number(start) || 0)),
+      '-i', videoInput
+    ];
+
+    if (audioFile) {
+      args.push(
+        '-ss', String(Math.max(0, Number(start) || 0)),
+        '-i', audioInput
+      );
+    }
+
+    args.push(
       '-t', String(dur),
-      '-map', '0:v:0',
-      '-map', '0:a:0?',
+      '-map', '0:v:0'
+    );
+
+    if (audioFile) {
+      args.push('-map', '1:a:0');
+    } else {
+      args.push('-map', '0:a:0');
+    }
+
+    args.push(
       '-vf',
       'scale=512:512:force_original_aspect_ratio=increase,crop=512:512,fps=15,format=yuv420p',
       '-c:v', 'libx264',
@@ -100,19 +129,28 @@ export async function createSticker({
       '-ac', '1',
       '-movflags', '+faststart',
       output
-    ];
+    );
 
     const code = await ff.exec(args);
 
     if (code !== 0) {
-      throw new Error('Não foi possível converter o vídeo.');
+      throw new Error(
+        audioFile
+          ? 'Não foi possível converter o vídeo e o áudio.'
+          : 'Não foi possível converter. Confira se o vídeo possui áudio.'
+      );
     }
 
     const data = await ff.readFile(output);
+
     const blob = new Blob([data], {
       type: 'video/mp4'
     });
 
+    if (!blob.size) {
+      throw new Error('O arquivo convertido ficou vazio.');
+    }
+
     return {
       blob,
       duration: dur,
@@ -122,7 +160,9 @@ export async function createSticker({
   } finally {
     ff.off('progress', progressHandler);
 
-    for (const name of [input, output]) {
+    for (const name of [videoInput, audioInput, output]) {
+      if (!name) continue;
+
       try {
         await ff.deleteFile(name);
       } catch (_) {}
@@ -143,98 +183,3 @@ export function downloadSticker(blob) {
 
   setTimeout(() => URL.revokeObjectURL(url), 10000);
 }
-
-    throw error;
-  }
-}
-
-export async function createSticker({
-  file,
-  start = 0,
-  duration,
-  planMax = WHATSAPP_MAX_SECONDS,
-  onProgress
-}) {
-  if (!file) throw new Error('Escolha um arquivo primeiro.');
-
-  const maxAllowed = Math.min(planMax, WHATSAPP_MAX_SECONDS);
-  const dur = Math.min(
-    Math.max(Number(duration), MIN_SECONDS),
-    maxAllowed
-  );
-
-  const ff = await getFFmpeg();
-  const progressHandler = ({ progress }) => {
-    onProgress?.(Math.min(1, Math.max(0, progress)));
-  };
-
-  ff.on('progress', progressHandler);
-
-  const ext = (file.name.split('.').pop() || 'mp4')
-    .toLowerCase()
-    .replace(/[^a-z0-9]/g, '');
-
-  const input = `input.${ext}`;
-  const output = 'sticker.mp4';
-
-  try {
-    await ff.writeFile(input, await fetchFile(file));
-
-    const args = [
-      '-ss', String(start),
-      '-i', input,
-      '-t', String(dur),
-      '-map', '0:v:0',
-      '-map', '0:a:0?',
-      '-vf',
-      'scale=512:512:force_original_aspect_ratio=increase,crop=512:512,fps=15,format=yuv420p',
-      '-c:v', 'libx264',
-      '-profile:v', 'baseline',
-      '-level', '3.0',
-      '-preset', 'ultrafast',
-      '-crf', '30',
-      '-c:a', 'aac',
-      '-b:a', '64k',
-      '-ar', '44100',
-      '-ac', '1',
-      '-movflags', '+faststart',
-      output
-    ];
-
-    const code = await ff.exec(args);
-
-    if (code !== 0) {
-      throw new Error('Não foi possível converter o vídeo.');
-    }
-
-    const data = await ff.readFile(output);
-    const blob = new Blob([data], { type: 'video/mp4' });
-
-    return {
-      blob,
-      duration: dur,
-      sizeKB: Math.round(blob.size / 1024)
-    };
-  } finally {
-    ff.off('progress', progressHandler);
-
-    for (const name of [input, output]) {
-      try {
-        await ff.deleteFile(name);
-      } catch (_) {}
-    }
-  }
-}
-
-export function downloadSticker(blob) {
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-
-  link.href = url;
-  link.download = 'sticker-lab.mp4';
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-
-  setTimeout(() => URL.revokeObjectURL(url), 10000);
-    }
